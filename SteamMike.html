@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SteamMike Ultimate - Borderlands Edition</title>
+    <style>
+        :root {
+            --steam-blue: #66c0f4;
+            --steam-dark: #171d24;
+            --steam-bg: #1b2838;
+            --steam-text: #c7d5e0;
+            --steam-green: #bbee66;
+            --steam-purple: #a349a4;
+            --steam-red: #e64d4d;
+        }
+
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: var(--steam-bg); color: var(--steam-text); margin: 0; overflow: hidden; }
+        header { background: var(--steam-dark); padding: 15px 5%; border-bottom: 3px solid var(--steam-blue); display: flex; justify-content: space-between; align-items: center; }
+        
+        .main-container { max-width: 1200px; margin: 20px auto; padding: 20px; height: 85vh; overflow-y: auto; }
+        .grid-juegos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+        
+        .card { background: #171d24; border: 1px solid #3d6a8d; border-radius: 4px; cursor: pointer; transition: 0.3s; }
+        .card:hover { border-color: var(--steam-blue); transform: scale(1.02); }
+        .card img { width: 100%; height: 120px; object-fit: cover; }
+
+        /* Modal Galería Estilo Steam */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 10000; justify-content: center; align-items: center; }
+        .modal-content { background: #1b2838; padding: 25px; border-radius: 4px; border: 1px solid var(--steam-blue); width: 90%; max-width: 1100px; position: relative; }
+        
+        .gallery-layout { display: flex; gap: 20px; flex-wrap: wrap; }
+        .main-viewer { flex: 2; position: relative; background: #000; aspect-ratio: 16/9; border: 1px solid #000; }
+        .main-viewer iframe, .main-viewer img { width: 100%; height: 100%; object-fit: contain; }
+        
+        .side-buy-box { flex: 1; min-width: 280px; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 4px; }
+        
+        .nav-arrow { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,0.5); color: white; border: none; padding: 20px; cursor: pointer; font-size: 24px; z-index: 10; transition: 0.2s; }
+        .nav-arrow:hover { background: var(--steam-blue); }
+        .arrow-right { right: 0; }
+        
+        .thumbnails { display: flex; gap: 8px; margin-top: 15px; overflow-x: auto; padding-bottom: 5px; }
+        .thumb { width: 100px; height: 56px; cursor: pointer; border: 2px solid transparent; opacity: 0.5; transition: 0.3s; }
+        .thumb.active { border-color: var(--steam-blue); opacity: 1; }
+
+        /* Sidebars */
+        .sidebar { position: fixed; right: -400px; top: 0; width: 350px; height: 100%; background: var(--steam-dark); border-left: 2px solid var(--steam-blue); transition: 0.4s; z-index: 5000; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; }
+        .sidebar.active { right: 0; }
+
+        .btn { background: var(--steam-blue); color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 4px; font-weight: bold; }
+        .btn-buy { background: var(--steam-green); color: black; width: 100%; font-size: 1.2em; margin-top: 15px; }
+        
+        /* Chat */
+        .chat-container { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px; margin-top: 25px; border: 1px solid #333; }
+        #chat-box { height: 100px; overflow-y: auto; background: #000; padding: 10px; border-radius: 4px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+        .msg { padding: 6px 12px; border-radius: 12px; font-size: 0.85em; max-width: 80%; }
+        .msg-u { align-self: flex-end; background: var(--steam-blue); }
+        .msg-b { align-self: flex-start; background: #444; }
+
+        #login-screen { position: fixed; top:0; left:0; width:100%; height:100%; background: var(--steam-bg); z-index: 20000; display: flex; justify-content: center; align-items: center; }
+        input { padding: 10px; background: #171d24; border: 1px solid #3d6a8d; color: white; border-radius: 4px; }
+    </style>
+</head>
+<body onload="init()">
+
+    <div id="login-screen">
+        <div style="text-align: center; background: var(--steam-dark); padding: 60px; border: 2px solid var(--steam-blue); border-radius: 8px;">
+            <h1 style="color:var(--steam-blue)">STEAMMIKE LOGIN</h1>
+            <input type="text" id="user-name" placeholder="Tu Apodo..." style="width: 250px;"><br><br>
+            <button class="btn" onclick="login()" style="width:275px">INICIAR SESIÓN</button>
+        </div>
+    </div>
+
+    <header>
+        <h1>SteamMike AI</h1>
+        <div style="display:flex; gap:10px;">
+            <button class="btn" style="background:var(--steam-purple)" onclick="openDeck3D()">🕹️ Steam Deck 3D</button>
+            <button class="btn" onclick="toggleSidebar('u')">👥 Comunidad</button>
+            <button class="btn" onclick="toggleSidebar('c')" id="cart-btn">🛒 Carrito (0)</button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <h2 id="welcome"></h2>
+        <div class="grid-juegos" id="grid"></div>
+
+        <div class="chat-container">
+            <strong>MikeBot Asistente</strong>
+            <div id="chat-box"></div>
+            <div style="display:flex; gap:5px;">
+                <input type="text" id="chat-in" placeholder="Pregúntame algo..." style="flex:1;">
+                <button class="btn" onclick="handleChat()">Enviar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-modal" class="modal">
+        <div class="modal-content" id="modal-content"></div>
+    </div>
+
+    <div id="side-u" class="sidebar">
+        <h2>👥 Usuarios Locales</h2>
+        <div id="user-list" style="flex:1"></div>
+        <button class="btn" onclick="toggleSidebar('u')">Cerrar</button>
+    </div>
+
+    <div id="side-c" class="sidebar">
+        <h2>🛒 Tu Carrito</h2>
+        <div id="cart-list" style="flex:1; overflow-y:auto;"></div>
+        <h3 id="total-price">Total: $0</h3>
+        <button class="btn btn-buy" onclick="processOrder()">PAGAR COMPRA</button>
+        <button class="btn" style="background:#333; margin-top:5px;" onclick="toggleSidebar('c')">Volver</button>
+    </div>
+
+    <script>
+        // DATOS CON BORDERLANDS 3 ACTUALIZADO
+        const juegos = [
+            { id:0, n: "Borderlands 3", p: 30, s: 15, v: "DU6wWn-oVpU", 
+              img: "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/397540/header.jpg",
+              caps: [
+                  "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/397540/ss_49380963d7634f195d90989b53f65e49.1920x1080.jpg", 
+                  "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/397540/ss_2a8e8f85f5431522f98e79e6022e3532.1920x1080.jpg", 
+                  "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/397540/ss_679468962635928d34346e27b8782e4e.1920x1080.jpg"
+              ] 
+            },
+            { id:1, n: "R.E.P.O.", p: 20, s: 8, v: "ZkN0LdB4iAQ", 
+              img: "https://i.pinimg.com/236x/41/fc/cb/41fccbc3e859a266af8dccffa1c52117.jpg",
+              caps: ["", "", ""] },
+            { id:2, n: "Terraria", p: 10, s: 50, v: "J-ykK1ACzBI", 
+              img: "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/105600/header.jpg",
+              caps: ["", "", ""] },
+            { id:3, n: "Minecraft Dungeons", p: 25, s: 12, v: "eoRd6rT63uA", 
+              img: "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1672970/header.jpg",
+              caps: ["", "", ""] },
+            { id:4, n: "Halo Infinite", p: 60, s: 5, v: "EqG1tCWbZNQ", 
+              img: "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1240440/header.jpg",
+              caps: ["", "", ""] }
+        ];
+
+        let miNombre = "";
+        let carrito = [];
+        let curMedia = 0; 
+
+        function init() { renderGrid(); updateUsersUI(); }
+
+        function login() {
+            const val = document.getElementById('user-name').value.trim();
+            if(!val) return alert("Nombre necesario");
+            miNombre = val;
+            let users = JSON.parse(localStorage.getItem('steamUsers')) || [];
+            if(!users.includes(val)) users.push(val);
+            localStorage.setItem('steamUsers', JSON.stringify(users));
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('welcome').innerText = "Bienvenido, " + miNombre;
+            updateUsersUI();
+            botReply("¡Listo! Borderlands 3 ya tiene sus imágenes en la galería.");
+        }
+
+        function updateUsersUI() {
+            const list = JSON.parse(localStorage.getItem('steamUsers')) || [];
+            document.getElementById('user-list').innerHTML = list.map(u => `<p>● ${u}</p>`).join('');
+        }
+
+        function renderGrid() {
+            document.getElementById('grid').innerHTML = juegos.map(j => `
+                <div class="card" onclick="openGame(${j.id})">
+                    <img src="${j.img}">
+                    <div style="padding:10px; text-align:center"><strong>${j.n}</strong><br><span style="color:var(--steam-green)">$${j.p}</span></div>
+                </div>`).join('');
+        }
+
+        function openGame(id) {
+            curMedia = 0;
+            drawModal(id);
+            document.getElementById('game-modal').style.display = 'flex';
+        }
+
+        function drawModal(gameId) {
+            const j = juegos[gameId];
+            const content = document.getElementById('modal-content');
+            const mediaList = [
+                `<iframe width="100%" height="100%" src="https://www.youtube.com/embed/${j.v}?autoplay=1&mute=1" frameborder="0" allowfullscreen></iframe>`,
+                j.caps[0] ? `<img src="${j.caps[0]}">` : `<div style="display:flex;align-items:center;justify-content:center;height:100%">Captura próximamente</div>`,
+                j.caps[1] ? `<img src="${j.caps[1]}">` : `<div style="display:flex;align-items:center;justify-content:center;height:100%">Captura próximamente</div>`,
+                j.caps[2] ? `<img src="${j.caps[2]}">` : `<div style="display:flex;align-items:center;justify-content:center;height:100%">Captura próximamente</div>`
+            ];
+
+            content.innerHTML = `
+                <button class="btn" style="position:absolute; right:15px; top:15px; background:var(--steam-red); z-index:100" onclick="closeModal()">X</button>
+                <div class="gallery-layout">
+                    <div class="main-viewer">
+                        <button class="nav-arrow arrow-left" onclick="moveGallery(${gameId}, -1)">❮</button>
+                        <div style="width:100%; height:100%">${mediaList[curMedia]}</div>
+                        <button class="nav-arrow arrow-right" onclick="moveGallery(${gameId}, 1)">❯</button>
+                    </div>
+                    <div class="side-buy-box">
+                        <img src="${j.img}" style="width:100%; border-radius:4px; margin-bottom:10px;">
+                        <h2>${j.n}</h2>
+                        <p style="color:var(--steam-green); font-size:1.6em;">$${j.p}.00</p>
+                        <p>Stock: <strong>${j.s} unidades</strong></p>
+                        <hr border="0.1" color="#333">
+                        <label>Cantidad:</label><br>
+                        <input type="number" id="qty" value="1" min="1" max="${j.s}" style="width:90%; margin:10px 0;">
+                        <button class="btn btn-buy" onclick="addToCart(${gameId})">AÑADIR AL CARRITO</button>
+                    </div>
+                </div>
+                <div class="thumbnails">
+                    <div class="thumb ${curMedia===0?'active':''}" onclick="setMedia(${gameId}, 0)"><img src="https://img.youtube.com/vi/${j.v}/0.jpg" width="100%" height="100%"></div>
+                    <div class="thumb ${curMedia===1?'active':''}" onclick="setMedia(${gameId}, 1)">${j.caps[0]?`<img src="${j.caps[0]}" width="100%" height="100%">`:'🖼️'}</div>
+                    <div class="thumb ${curMedia===2?'active':''}" onclick="setMedia(${gameId}, 2)">${j.caps[1]?`<img src="${j.caps[1]}" width="100%" height="100%">`:'🖼️'}</div>
+                    <div class="thumb ${curMedia===3?'active':''}" onclick="setMedia(${gameId}, 3)">${j.caps[2]?`<img src="${j.caps[2]}" width="100%" height="100%">`:'🖼️'}</div>
+                </div>
+            `;
+        }
+
+        function moveGallery(id, dir) { curMedia = (curMedia + dir + 4) % 4; drawModal(id); }
+        function setMedia(id, m) { curMedia = m; drawModal(id); }
+
+        function addToCart(id) {
+            const q = parseInt(document.getElementById('qty').value);
+            const item = juegos[id];
+            const found = carrito.find(x => x.id === id);
+            if(found) found.q += q;
+            else carrito.push({ ...item, q: q });
+            updateCartUI();
+            closeModal();
+            botReply("Añadido: " + q + " unidades de " + item.n);
+        }
+
+        function updateCartUI() {
+            let total = 0, count = 0;
+            document.getElementById('cart-list').innerHTML = carrito.map(i => {
+                total += (i.p * i.q); count += i.q;
+                return `<div style="display:flex; justify-content:space-between; padding:8px; border-bottom:1px solid #333">
+                    <span>${i.n} (x${i.q})</span><span>$${i.p * i.q}</span>
+                </div>`;
+            }).join('');
+            document.getElementById('total-price').innerText = "Total: $" + total;
+            document.getElementById('cart-btn').innerText = `🛒 Carrito (${count})`;
+        }
+
+        function processOrder() {
+            if(!carrito.length) return alert("Carrito vacío");
+            alert("¡Compra exitosa! Carrito vaciado.");
+            carrito = []; updateCartUI(); toggleSidebar('c');
+        }
+
+        function handleChat() {
+            const inp = document.getElementById('chat-in');
+            const t = inp.value.toLowerCase(); if(!t) return;
+            addMsg(inp.value, 'u'); inp.value = "";
+            setTimeout(() => {
+                let r = "Soy MikeBot. Puedo decirte el total o los usuarios.";
+                if(t.includes("total")) r = "Total actual: $" + carrito.reduce((a,b)=>a+(b.p*b.q),0);
+                else if(t.includes("usuarios")) r = "Usuarios: " + (JSON.parse(localStorage.getItem('steamUsers'))||[]).join(", ");
+                botReply(r);
+            }, 500);
+        }
+
+        function addMsg(t, c) {
+            const b = document.getElementById('chat-box');
+            b.innerHTML += `<div class="msg msg-${c}">${t}</div>`;
+            b.scrollTop = b.scrollHeight;
+        }
+        function botReply(t) { addMsg(t, 'b'); }
+        function closeModal() { document.getElementById('game-modal').style.display = 'none'; }
+        function toggleSidebar(s) { document.getElementById('side-'+s).classList.toggle('active'); }
+        function openDeck3D() {
+            const modal = document.getElementById('game-modal');
+            document.getElementById('modal-content').innerHTML = `
+                <button class="btn" style="position:absolute; right:15px; top:15px; background:var(--steam-red); z-index:100" onclick="closeModal()">X</button>
+                <iframe src="https://sketchfab.com/models/46e0c05675a7442dbe73f261436e6819/embed" frameborder="0" allowfullscreen style="width:100%; height:500px;"></iframe>`;
+            modal.style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
